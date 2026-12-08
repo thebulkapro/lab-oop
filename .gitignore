@@ -1,0 +1,64 @@
+# Локальные инструкции для защиты и служебные материалы
+/README.md
+/docs/
+/AGENTS.md
+/.agents/
+/.codex/
+
+# Установленные зависимости
+/.qt/
+/.venv/
+
+# Сборки и сгенерированные файлы Qt/qmake
+/build*/
+*.app/
+Makefile
+Makefile.*
+.qmake.stash
+.qmake.cache
+moc_*.cpp
+moc_*.h
+ui_*.h
+qrc_*.cpp
+*.o
+*.obj
+*.a
+*.lib
+*.dylib
+*.so
+*.dll
+*.exe
+*.pdb
+*.dSYM/
+
+# Личные настройки IDE
+*.pro.user*
+*.qbs.user*
+*.autosave
+/.idea/
+/.vscode/
+
+# Пользовательские базы данных и журналы SQLite
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+
+# Архивы, логи и временные файлы
+*.zip
+*.7z
+*.tar
+*.tar.gz
+*.log
+*.tmp
+*.bak
+*~
+.DS_Store
+._*
+
+# Локальные переменные окружения
+.env
+.env.*
+!.env.example
