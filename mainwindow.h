@@ -21,6 +21,7 @@ public:
 private slots:
     void addShape();
     void connectShapes();
+    void deleteLink();
     void deleteShape();
     void applyFilter();
     void resetFilter();
@@ -43,6 +44,8 @@ private:
     QList<Link> links;
     bool syncing = false;
     void loadScene();
+    void addSceneLink(int first, int second);
+    QList<ShapeItem *> selectedShapes() const;
     void updateLines();
     void refreshTable();
     void showDatabaseError();

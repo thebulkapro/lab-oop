@@ -29,6 +29,8 @@ MainWindow::MainWindow(Database *database, QWidget *parent)
     shapeHeight->setValue(70);
     auto add = new QPushButton("Добавить");
     auto link = new QPushButton("Соединить две фигуры");
+    auto removeLink = new QPushButton("Удалить связь");
+    removeLink->setObjectName("deleteLink");
     auto remove = new QPushButton("Удалить фигуру");
     controls->addWidget(new QLabel("Фигура:"));
     controls->addWidget(shapeType);
@@ -38,10 +40,11 @@ MainWindow::MainWindow(Database *database, QWidget *parent)
     controls->addWidget(shapeHeight);
     controls->addWidget(add);
     controls->addWidget(link);
+    controls->addWidget(removeLink);
     controls->addWidget(remove);
     controls->addStretch();
     layout->addLayout(controls);
-    auto hint = new QLabel("Перемещение — мышью. Для связи выделите две фигуры с Ctrl (⌘ на Mac) или рамкой.");
+    auto hint = new QLabel("Перемещение — мышью. Для связи выделите две фигуры с Ctrl (⌘ на Mac) или рамкой. Для удаления связи нажмите на линию.");
     hint->setWordWrap(true);
     layout->addWidget(hint);
 
@@ -108,6 +111,7 @@ MainWindow::MainWindow(Database *database, QWidget *parent)
 
     connect(add, &QPushButton::clicked, this, &MainWindow::addShape);
     connect(link, &QPushButton::clicked, this, &MainWindow::connectShapes);
+    connect(removeLink, &QPushButton::clicked, this, &MainWindow::deleteLink);
     connect(remove, &QPushButton::clicked, this, &MainWindow::deleteShape);
     connect(filter, &QPushButton::clicked, this, &MainWindow::applyFilter);
     connect(reset, &QPushButton::clicked, this, &MainWindow::resetFilter);
@@ -146,14 +150,26 @@ void MainWindow::loadScene()
         QMessageBox::warning(this, "Ошибка чтения", query.lastError().text());
     } else while (query.next()) {
         int first = query.value(0).toInt(), second = query.value(1).toInt();
-        if (figures.contains(first) && figures.contains(second)) {
-            auto line = scene->addLine(QLineF(), QPen(QColor(80,90,100), 2));
-            line->setZValue(0);
-            links.append({first, second, line});
-        }
+        if (figures.contains(first) && figures.contains(second))
+            addSceneLink(first, second);
     }
     updateLines();
     syncing = false;
+}
+
+void MainWindow::addSceneLink(int first, int second)
+{
+    auto line = scene->addLine(QLineF(), QPen(QColor(80,90,100), 4));
+    line->setFlag(QGraphicsItem::ItemIsSelectable);
+    links.append({first, second, line});
+}
+
+QList<ShapeItem *> MainWindow::selectedShapes() const
+{
+    QList<ShapeItem *> selected;
+    for (auto item : scene->selectedItems())
+        if (auto figure = dynamic_cast<ShapeItem *>(item)) selected.append(figure);
+    return selected;
 }
 
 void MainWindow::updateLines()
@@ -198,14 +214,13 @@ void MainWindow::addShape()
 
 void MainWindow::connectShapes()
 {
-    auto selected = scene->selectedItems();
+    auto selected = selectedShapes();
     if (selected.size() != 2) {
         statusBar()->showMessage("Для связи выделите ровно две фигуры на сцене.");
         return;
     }
-    auto first = dynamic_cast<ShapeItem *>(selected[0]);
-    auto second = dynamic_cast<ShapeItem *>(selected[1]);
-    if (!first || !second) return;
+    auto first = selected[0];
+    auto second = selected[1];
     for (const Link &link : links) {
         if ((link.first == first->id() && link.second == second->id()) ||
             (link.first == second->id() && link.second == first->id())) {
@@ -214,21 +229,37 @@ void MainWindow::connectShapes()
         }
     }
     if (!database->addLink(first->id(), second->id())) { showDatabaseError(); return; }
-    auto line = scene->addLine(QLineF(), QPen(QColor(80,90,100), 2));
-    links.append({first->id(), second->id(), line});
+    addSceneLink(first->id(), second->id());
     updateLines();
     refreshTable();
 }
 
+void MainWindow::deleteLink()
+{
+    const auto selected = scene->selectedItems();
+    if (selected.size() == 1) {
+        for (int i = 0; i < links.size(); ++i) {
+            const Link link = links.at(i);
+            if (link.line != selected.first()) continue;
+            if (!database->removeLink(link.first, link.second)) { showDatabaseError(); return; }
+            links.removeAt(i);
+            scene->removeItem(link.line);
+            delete link.line;
+            refreshTable();
+            return;
+        }
+    }
+    statusBar()->showMessage("Для удаления связи выберите одну линию на сцене.");
+}
+
 void MainWindow::deleteShape()
 {
-    auto selected = scene->selectedItems();
+    auto selected = selectedShapes();
     if (selected.size() != 1) {
         statusBar()->showMessage("Для удаления выберите одну фигуру на сцене или строку таблицы.");
         return;
     }
-    auto item = dynamic_cast<ShapeItem *>(selected.first());
-    if (!item) return;
+    auto item = selected.first();
     if (!database->removeShape(item->id())) { showDatabaseError(); return; }
     loadScene();
     refreshTable();
@@ -259,7 +290,11 @@ void MainWindow::sceneSelectionChanged()
     if (syncing) return;
     syncing = true;
     table->clearSelection();
-    auto selected = scene->selectedItems();
+    for (const Link &link : links) {
+        QColor color = link.line->isSelected() ? QColor(200, 70, 35) : QColor(80, 90, 100);
+        link.line->setPen(QPen(color, 4));
+    }
+    auto selected = selectedShapes();
     if (selected.size() == 1) {
         auto item = dynamic_cast<ShapeItem *>(selected.first());
         if (item) for (int row = 0; row < model->rowCount(); ++row) {
@@ -286,6 +321,8 @@ void MainWindow::tableSelectionChanged()
         }
     }
     syncing = false;
+    for (const Link &link : links)
+        link.line->setPen(QPen(QColor(80, 90, 100), 4));
 }
 
 void MainWindow::shapeMoved(int id, const QPointF &position)

@@ -93,6 +93,19 @@ bool Database::addLink(int first, int second)
     return false;
 }
 
+bool Database::removeLink(int first, int second)
+{
+    if (first > second) std::swap(first, second);
+    QSqlQuery query(db);
+    query.prepare("DELETE FROM links WHERE first_id=? AND second_id=?");
+    query.addBindValue(first);
+    query.addBindValue(second);
+    if (!query.exec()) { lastError = query.lastError().text(); return false; }
+    if (query.numRowsAffected() == 1) return true;
+    lastError = QString::fromUtf8("Связь не найдена.");
+    return false;
+}
+
 bool Database::removeShape(int id)
 {
     QSqlQuery query(db);

@@ -6,6 +6,7 @@
 #include <QSpinBox>
 #include <QComboBox>
 #include <QGraphicsView>
+#include <QPushButton>
 #include "database.h"
 #include "mainwindow.h"
 #include "shapeitem.h"
@@ -20,6 +21,7 @@ private slots:
     void shapeDimensions();
     void restoredScene();
     void interfaceWorkflow();
+    void removeSelectedLink();
 };
 
 static int scalar(QSqlDatabase db, const QString &sql)
@@ -126,6 +128,33 @@ void LabTest::restoredScene()
     QCOMPARE(scalar(db.connection(), "SELECT COUNT(*) FROM links"), 2);
     QCOMPARE(view->scene()->items().size(), 7);
     QVERIFY(scalar(db.connection(), "SELECT COUNT(*) FROM links WHERE first_id=4 AND second_id=5") == 1);
+}
+
+void LabTest::removeSelectedLink()
+{
+    Database db;
+    QVERIFY(db.open(":memory:"));
+    for (int i = 0; i < 3; ++i)
+        QVERIFY(db.addShape(0, 100, 70, QPointF(60 + i * 230, 40)) > 0);
+    QVERIFY(db.addLink(1, 2));
+    QVERIFY(db.addLink(2, 3));
+    MainWindow window(&db);
+    window.show();
+    QCoreApplication::processEvents();
+    auto view = window.findChild<QGraphicsView *>("view");
+    auto table = window.findChild<QTableView *>("table");
+    QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier,
+                      view->mapFromScene(QPointF(225, 75)));
+    QCOMPARE(view->scene()->selectedItems().size(), 1);
+    auto button = window.findChild<QPushButton *>("deleteLink");
+    QVERIFY(button);
+    QTest::mouseClick(button, Qt::LeftButton);
+    QCOMPARE(view->scene()->items().size(), 4);
+    QCOMPARE(table->model()->rowCount(), 3);
+    QCOMPARE(table->model()->index(0, 2).data().toString(), QString());
+    QCOMPARE(table->model()->index(1, 2).data().toString(), QString("3"));
+    QCOMPARE(scalar(db.connection(), "SELECT COUNT(*) FROM links"), 1);
+    QCOMPARE(scalar(db.connection(), "SELECT COUNT(*) FROM links WHERE first_id=2 AND second_id=3"), 1);
 }
 
 void LabTest::delegateBoundaries()

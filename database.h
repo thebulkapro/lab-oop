@@ -14,6 +14,7 @@ public:
     QString error() const { return lastError; }
     int addShape(int type, int width, int height, const QPointF &position);
     bool addLink(int first, int second);
+    bool removeLink(int first, int second);
     bool removeShape(int id);
     bool moveShape(int id, const QPointF &position);
 private:
